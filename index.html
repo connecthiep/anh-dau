@@ -543,6 +543,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
 document.fonts?.load('800 20px "Be Vietnam Pro"').then(preview).catch(()=>{});
 if(/Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)){$('#inapp').hidden=false}
 if(IOS){$('#vSave').textContent='Lưu vào Ảnh';$('#selSave').textContent='Lưu vào Ảnh'}
+try{navigator.storage?.persist?.()}catch{}
 renderChips();renderTime();syncTime();startCam();refreshThumb();
 if(!S.name&&!S.proj)setTimeout(()=>openInfo('#iName'),400);
 }
