@@ -95,6 +95,7 @@ label.f textarea{min-height:72px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1 1 120px}
 .inapp{position:fixed;z-index:40;left:8px;right:8px;top:calc(var(--sat) + 8px);padding:12px 14px;border-radius:14px;background:#ffb020;color:#1a1200;font-size:15px;line-height:1.4;box-shadow:0 6px 20px #0008}
+.logo-row{display:flex;gap:12px;align-items:center;margin-bottom:12px}.logo-box{width:88px;height:64px;flex:none;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;font-size:12px;color:var(--dim);text-align:center;background:#fff1 center/contain no-repeat}
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 120px);transform:translateX(-50%);z-index:30;max-width:min(92vw,460px);padding:12px 16px;border-radius:14px;background:#000e;border:1px solid var(--line);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}.shutter{transition:none}}
@@ -130,10 +131,18 @@ label.f textarea{min-height:72px;resize:vertical}
 
 <div class="sheet" id="shInfo" role="dialog" aria-modal="true" aria-labelledby="hInfo"><div class="box">
   <div class="hd"><h2 id="hInfo">Thông tin đóng dấu</h2><button class="btn pri" data-close>Xong</button></div>
+  <div class="sec" style="margin-top:0">Logo và đơn vị</div>
+  <div class="logo-row"><div class="logo-box" id="logoBox">Chưa có logo</div><div class="row" style="flex:1"><button class="btn" id="logoPick">Chọn logo</button><button class="btn danger" id="logoDel">Bỏ logo</button></div></div>
+  <input type="file" id="logoIn" accept="image/*" hidden>
+  <label class="f">Tên công ty / đơn vị<input id="iOrg" placeholder="Ví dụ: Công ty TNHH Xây dựng ABC"></label>
+  <div class="sec">Mẫu dấu</div>
   <div class="tpls" id="tpls"></div>
+  <label class="f">Tiêu đề trên dấu<input id="iTitle" placeholder=""></label>
   <label class="f">Người chụp<input id="iName" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An"></label>
   <label class="f">Dự án / Album<input id="iProj" list="projList" placeholder="Ví dụ: Nhà xưởng Bình Dương"></label>
   <datalist id="projList"></datalist>
+  <div class="pchips" id="projChips"></div>
+  <label class="f">Công trình / Địa điểm<input id="iSite" placeholder="Ví dụ: Lô B2, KCN Mỹ Phước 3"></label>
   <div id="tplFields"></div>
   <label class="f">Ghi chú<textarea id="iNote" placeholder="In lên ảnh, có thể để trống"></textarea></label>
   <div class="sec">Hiển thị trên ảnh</div>
@@ -174,7 +183,7 @@ const TPL={
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const p2=n=>String(n).padStart(2,'0');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
+const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,org:'',site:'',logo:'',titles:{},auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
 const save=()=>ls.set('mocanh.s',S);
 let secret=ls.get('mocanh.k',null);if(!secret){secret=Math.random().toString(36).slice(2)+Date.now().toString(36);ls.set('mocanh.k',secret)}
 
@@ -241,13 +250,14 @@ function info(t,g,code){
   const tp=TPL[S.tpl],d=new Date(t),rows=[];
   for(const f of tp.f){const v=(S.f[S.tpl+'.'+f.k]??(f.o?f.o[0]:'')).trim();if(v)rows.push([f.l,v])}
   if(S.proj.trim())rows.push(['Dự án',S.proj.trim()]);
+  if(S.site.trim())rows.push(['Công trình',S.site.trim()]);
   if(S.name.trim())rows.push(['Người chụp',S.name.trim()]);
   if(S.addr)rows.push(['Địa chỉ',g?(addr||'Đang xác định địa chỉ'):'Chưa xác định']);
   if(S.coord&&g)rows.push(['Toạ độ',g.lat.toFixed(6)+', '+g.lon.toFixed(6)+' ±'+Math.round(g.acc)+'\u00a0m']);
   if(S.note.trim())rows.push(['Ghi chú',S.note.trim()]);
   const foot=['Ảnh Dấu',T.base!=null?'Giờ mạng':'Giờ thiết bị'];
   if(S.code&&code)foot.push('Mã '+code);
-  return{title:tp.n,color:tp.c,time:p2(d.getHours())+':'+p2(d.getMinutes()),sec:':'+p2(d.getSeconds()),date:p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear(),wd:WD[d.getDay()],rows,foot:foot.join('  ·  '),warn:g&&g.flags.length?'Cảnh báo: '+g.flags.join(', '):''};
+  return{org:S.org.trim(),title:(S.titles[S.tpl]||'').trim()||tp.n,color:tp.c,time:p2(d.getHours())+':'+p2(d.getMinutes()),sec:':'+p2(d.getSeconds()),date:p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear(),wd:WD[d.getDay()],rows,foot:foot.join('  ·  '),warn:g&&g.flags.length?'Cảnh báo: '+g.flags.join(', '):''};
 }
 const FF='"Be Vietnam Pro",system-ui,sans-serif';
 function wrap(x,text,w){
@@ -269,6 +279,18 @@ function drawWM(x,W,H,I){
   const footH=(foot.length+warn.length)*fs.f*lh+1.4*u;
   const hh=fs.h*1.9,bodyH=pad+fs.t*1.02+rowsH+footH+pad*.6;
   const y0=H-m-bodyH-hh;
+  if(I.org||(logoImg&&logoImg.complete&&logoImg.naturalWidth)){
+    const bh=6.4*u,lh2=bh-1.6*u,hasL=logoImg&&logoImg.complete&&logoImg.naturalWidth;
+    const lw2=hasL?Math.min(lh2*logoImg.naturalWidth/logoImg.naturalHeight,22*u):0;
+    x.font='800 '+(2.9*u)+'px '+FF;
+    let org=I.org;while(org&&x.measureText(org).width>pw-lw2-4*u&&org.length>3)org=org.slice(0,-2);
+    if(org!==I.org)org=org.trimEnd()+'…';
+    const ow=org?x.measureText(org).width:0,bw=1.6*u+lw2+(hasL&&org?1.6*u:0)+ow+(org?1.6*u:0)+(hasL&&!org?0:0);
+    const by=y0-bh-1*u;
+    x.fillStyle='rgba(255,255,255,.94)';x.beginPath();x.roundRect?x.roundRect(m,by,Math.max(bw+(org?0:1.6*u),bh),bh,1.4*u):x.rect(m,by,bw,bh);x.fill();
+    if(hasL)x.drawImage(logoImg,m+1.6*u,by+.8*u,lw2,lh2);
+    if(org){x.fillStyle='#14181c';x.fillText(org,m+1.6*u+lw2+(hasL?1.6*u:0),by+bh*.66)}
+  }
   // header
   x.fillStyle=I.color;
   x.font='800 '+fs.h+'px '+FF;const tw=x.measureText(I.title).width+2*pad;
@@ -386,15 +408,33 @@ function renderTpls(){
   $('#tplFields').innerHTML=TPL[S.tpl].f.map(f=>{const id='f-'+S.tpl+'-'+f.k,v=S.f[S.tpl+'.'+f.k]??'';
     return `<label class="f">${esc(f.l)}`+(f.o?`<select id="${id}" data-fk="${S.tpl}.${f.k}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="${id}" data-fk="${S.tpl}.${f.k}" value="${esc(v)}" placeholder="${esc(f.p||'')}">`)+`</label>`}).join('');
 }
-$('#tpls').onclick=e=>{const b=e.target.closest('.tpl');if(!b)return;S.tpl=b.dataset.k;save();renderTpls();renderChips()};
+$('#tpls').onclick=e=>{const b=e.target.closest('.tpl');if(!b)return;S.tpl=b.dataset.k;save();renderTpls();renderTitle();renderChips()};
 $('#tplFields').oninput=e=>{const k=e.target.dataset.fk;if(k){S.f[k]=e.target.value;save();preview()}};
 $('#tplFields').onchange=$('#tplFields').oninput;
+function renderTitle(){const t=$('#iTitle');t.placeholder=TPL[S.tpl].n;t.value=S.titles[S.tpl]||''}
+$('#iTitle').oninput=e=>{S.titles[S.tpl]=e.target.value;save();preview()};
 const bind=(sel,key,chk)=>{const el=$(sel);chk?el.checked=S[key]:el.value=S[key];el.addEventListener(chk?'change':'input',()=>{S[key]=chk?el.checked:el.value;save();renderChips()})};
-bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
+bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#iOrg','org');bind('#iSite','site');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
 function openInfo(focus){
   $('#projList').innerHTML=ls.get('mocanh.p',[]).map(p=>`<option value="${esc(p)}">`).join('');
-  renderTpls();open('#shInfo');if(focus)setTimeout(()=>$(focus).focus(),50);
+  renderProjChips();renderTpls();renderTitle();renderLogo();open('#shInfo');if(focus)setTimeout(()=>$(focus).focus(),50);
 }
+function renderProjChips(){
+  const pl=ls.get('mocanh.p',[]).filter(p=>p!=='Chưa phân loại').slice(0,8);
+  $('#projChips').innerHTML=pl.map(p=>`<button data-p="${esc(p)}" aria-pressed="${p===S.proj.trim()}">${esc(p)}</button>`).join('');
+}
+$('#projChips').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.proj=b.dataset.p;$('#iProj').value=S.proj;save();renderChips();renderProjChips()};
+let logoImg=null;
+function loadLogo(){logoImg=null;if(S.logo){logoImg=new Image();logoImg.onload=preview;logoImg.src=S.logo}}
+function renderLogo(){const b=$('#logoBox');b.style.backgroundImage=S.logo?`url(${S.logo})`:'';b.textContent=S.logo?'':'Chưa có logo';$('#logoDel').hidden=!S.logo}
+$('#logoPick').onclick=()=>$('#logoIn').click();
+$('#logoDel').onclick=()=>{S.logo='';save();loadLogo();renderLogo();preview()};
+$('#logoIn').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const bmp=await createImageBitmap(f);const k=Math.min(1,320/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    S.logo=c.toDataURL('image/png');save();loadLogo();renderLogo();toast('Đã đặt logo')}catch{toast('Không đọc được ảnh logo')}
+};
+loadLogo();
 $('#cTpl').onclick=()=>openInfo();$('#cProj').onclick=()=>openInfo('#iProj');$('#cName').onclick=()=>openInfo('#iName');
 
 /* ---------- album ---------- */
