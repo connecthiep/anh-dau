@@ -100,6 +100,8 @@ label.f textarea{min-height:72px;resize:vertical}
 .selbar{position:sticky;bottom:0;margin:16px -18px calc(-18px - var(--sab));padding:12px 18px calc(var(--sab) + 12px);background:var(--panel);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.selbar span{flex:1 1 100%;font-size:14px;color:var(--dim)}.selbar .btn{flex:1}
 .day button{min-height:32px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--ink)}
 .quick{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 176px);min-height:48px;padding:10px 20px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:800;font-size:16px;box-shadow:0 8px 24px #000a}
+.shows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.shows .tg{font-size:14px}
+.fmts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 120px);transform:translateX(-50%);z-index:30;max-width:min(92vw,460px);padding:12px 16px;border-radius:14px;background:#000e;border:1px solid var(--line);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}.shutter{transition:none}}
@@ -150,10 +152,11 @@ label.f textarea{min-height:72px;resize:vertical}
   <label class="f">Địa chỉ cố định (để trống thì lấy theo GPS)<input id="iFix" placeholder="Nhập nếu muốn in đúng địa chỉ công trình"></label>
   <div id="tplFields"></div>
   <label class="f">Ghi chú<textarea id="iNote" placeholder="In lên ảnh, có thể để trống"></textarea></label>
-  <div class="sec">Hiển thị trên ảnh</div>
-  <label class="tg">Địa chỉ<input type="checkbox" id="tAddr"></label>
-  <label class="tg">Toạ độ GPS<input type="checkbox" id="tCoord"></label>
-  <label class="tg">Mã xác thực<input type="checkbox" id="tCode"></label>
+  <div class="sec">Hiện / ẩn trên ảnh</div>
+  <div class="shows" id="shows"></div>
+  <p class="note">Cảnh báo vị trí đáng ngờ luôn được in để chống gian lận.</p>
+  <div class="sec">Định dạng</div>
+  <div class="fmts" id="fmts"></div>
   <div class="sec">Lưu ảnh</div>
   <label class="tg">Tự lưu về máy sau mỗi lần chụp<input type="checkbox" id="tAuto"></label>
   <p class="note">Android: ảnh tự lưu vào thư mục Download (Tải xuống). iPhone: sau mỗi lần chụp có nút trắng "Lưu vào Ảnh của iPhone", bấm rồi chọn "Lưu hình ảnh". Ảnh luôn có trong Album của app.</p>
@@ -191,7 +194,7 @@ const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ 
 const p2=n=>String(n).padStart(2,'0');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,org:'',site:'',fixAddr:'',logo:'',titles:{},auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
+const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,org:'',site:'',fixAddr:'',show:{},fmt:{size:'m',pos:'bl',bg:'m',date:'dmy',time:'24',coord:'dec'},logo:'',titles:{},auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
 const save=()=>ls.set('mocanh.s',S);
 let secret=ls.get('mocanh.k',null);if(!secret){secret=Math.random().toString(36).slice(2)+Date.now().toString(36);ls.set('mocanh.k',secret)}
 
@@ -266,70 +269,89 @@ async function hash(s){
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
   catch{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')+h.toString(16).padStart(8,'0')}
 }
+const SHOW=[['logo','Logo'],['org','Tên đơn vị'],['title','Tiêu đề mẫu'],['time','Giờ'],['date','Ngày'],['wd','Thứ'],['fields','Ô của mẫu'],['proj','Dự án'],['site','Công trình'],['name','Người chụp'],['addr','Địa chỉ'],['coord','Toạ độ GPS'],['note','Ghi chú'],['code','Mã xác thực'],['brand','Dòng nguồn giờ']];
+const FMT=[['size','Cỡ dấu',[['s','Nhỏ'],['m','Vừa'],['l','Lớn']]],['pos','Vị trí',[['bl','Dưới trái'],['br','Dưới phải'],['tl','Trên trái'],['tr','Trên phải']]],['bg','Nền dấu',[['dark','Đậm'],['m','Vừa'],['light','Nhạt'],['none','Không nền']]],['date','Kiểu ngày',[['dmy','10/12/2026'],['dmy-','10-12-2026'],['ymd','2026-12-10'],['long','10 tháng 12, 2026']]],['time','Kiểu giờ',[['24','14:05'],['24s','14:05:09'],['12','2:05 CH']]],['coord','Kiểu toạ độ',[['dec','10.771234, 106.701234'],['dms','10°46\'16"N 106°42\'04"E']]]];
+const sh=k=>k==='addr'?S.addr:k==='coord'?S.coord:k==='code'?S.code:S.show[k]!==false;
+const dms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a),mf=(a-d)*60,m=Math.floor(mf),sc=((mf-m)*60).toFixed(1);return d+'°'+p2(m)+"'"+sc.padStart(4,'0')+'"'+(v>=0?p:n)};
 function info(t,g,code){
-  const tp=TPL[S.tpl],d=new Date(t),rows=[];
-  for(const f of tp.f){const v=(S.f[S.tpl+'.'+f.k]??(f.o?f.o[0]:'')).trim();if(v)rows.push([f.l,v])}
-  if(S.proj.trim())rows.push(['Dự án',S.proj.trim()]);
-  if(S.site.trim())rows.push(['Công trình',S.site.trim()]);
-  if(S.name.trim())rows.push(['Người chụp',S.name.trim()]);
-  if(S.addr)rows.push(['Địa chỉ',S.fixAddr.trim()||(addr?addr:g?'Đang xác định địa chỉ':'Chưa xác định')]);
-  if(S.coord&&g)rows.push(['Toạ độ',g.lat.toFixed(6)+', '+g.lon.toFixed(6)+' ±'+Math.round(g.acc)+'\u00a0m']);
-  if(S.note.trim())rows.push(['Ghi chú',S.note.trim()]);
-  const foot=['Ảnh Dấu',T.base!=null?'Giờ mạng':'Giờ thiết bị'];
-  if(S.code&&code)foot.push('Mã '+code);
-  return{org:S.org.trim(),title:(S.titles[S.tpl]||'').trim()||tp.n,color:tp.c,time:p2(d.getHours())+':'+p2(d.getMinutes()),sec:':'+p2(d.getSeconds()),date:p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear(),wd:WD[d.getDay()],rows,foot:foot.join('  ·  '),warn:g&&g.flags.length?'Cảnh báo: '+g.flags.join(', '):''};
+  const tp=TPL[S.tpl],d=new Date(t),rows=[],F=S.fmt;
+  if(sh('fields'))for(const f of tp.f){const v=(S.f[S.tpl+'.'+f.k]??(f.o?f.o[0]:'')).trim();if(v)rows.push([f.l,v])}
+  if(sh('proj')&&S.proj.trim())rows.push(['Dự án',S.proj.trim()]);
+  if(sh('site')&&S.site.trim())rows.push(['Công trình',S.site.trim()]);
+  if(sh('name')&&S.name.trim())rows.push(['Người chụp',S.name.trim()]);
+  if(sh('addr'))rows.push(['Địa chỉ',S.fixAddr.trim()||(addr?addr:g?'Đang xác định địa chỉ':'Chưa xác định')]);
+  if(sh('coord')&&g)rows.push(['Toạ độ',(F.coord==='dms'?dms(g.lat,'N','S')+' '+dms(g.lon,'E','W'):g.lat.toFixed(6)+', '+g.lon.toFixed(6))+' ±'+Math.round(g.acc)+' m']);
+  if(sh('note')&&S.note.trim())rows.push(['Ghi chú',S.note.trim()]);
+  const foot=sh('brand')?['Ảnh Dấu',T.base!=null?'Giờ mạng':'Giờ thiết bị']:[];
+  if(sh('code')&&code)foot.push('Mã '+code);
+  const H=d.getHours(),Mi=p2(d.getMinutes());
+  const time=!sh('time')?'':F.time==='12'?((H%12)||12)+':'+Mi+(H<12?' SA':' CH'):p2(H)+':'+Mi+(F.time==='24s'?':'+p2(d.getSeconds()):'');
+  const dd=p2(d.getDate()),mm=p2(d.getMonth()+1),yy=d.getFullYear();
+  const date=!sh('date')?'':F.date==='ymd'?yy+'-'+mm+'-'+dd:F.date==='dmy-'?dd+'-'+mm+'-'+yy:F.date==='long'?d.getDate()+' tháng '+(d.getMonth()+1)+', '+yy:dd+'/'+mm+'/'+yy;
+  return{org:sh('org')?S.org.trim():'',logo:sh('logo'),title:sh('title')?(S.titles[S.tpl]||'').trim()||tp.n:'',color:tp.c,time,date,wd:sh('wd')?WD[d.getDay()]:'',rows,foot:foot.join('  ·  '),warn:g&&g.flags.length?'Cảnh báo: '+g.flags.join(', '):''};
 }
 const FF='"Be Vietnam Pro",system-ui,sans-serif';
 function wrap(x,text,w){
   const out=[];for(const para of String(text).split('\n')){let line='';for(const word of para.split(' ')){const t=line?line+' '+word:word;if(x.measureText(t).width>w&&line){out.push(line);line=word}else line=t}out.push(line)}return out;
 }
 function drawWM(x,W,H,I){
-  const u=Math.min(W,H)/100,pad=2.6*u,m=3*u;
+  const F=S.fmt,k={s:.78,m:1,l:1.28}[F.size]||1,m=3*Math.min(W,H)/100,u=Math.min(W,H)/100*k,pad=2.6*u;
   const pw=Math.min(W-2*m,Math.max(70*u,W*.5)),iw=pw-2*pad;
   const fs={h:3.1*u,t:10*u,d:3.5*u,r:2.85*u,f:2.2*u},lh=1.38;
+  const al={dark:.85,m:.62,light:.35,none:0}[F.bg]??.62;
   x.save();x.textBaseline='alphabetic';
   x.font='600 '+fs.r+'px '+FF;
-  const lw=Math.max(...I.rows.map(r=>x.measureText(r[0]).width),0)+2*u;
-  const vw=iw-lw;
+  const lw=Math.max(...I.rows.map(r=>x.measureText(r[0]).width),0)+2*u,vw=iw-lw;
   x.font='400 '+fs.r+'px '+FF;
   const rows=I.rows.map(r=>[r[0],wrap(x,r[1],vw)]);
-  const rowsH=rows.reduce((s,r)=>s+r[1].length*fs.r*lh,0)+(rows.length?1.2*u:0);
+  const rowsH=rows.reduce((s,r)=>s+r[1].length*fs.r*lh,0);
   x.font='400 '+fs.f+'px '+FF;
-  const foot=wrap(x,I.foot,iw),warn=I.warn?wrap(x,I.warn,iw):[];
-  const footH=(foot.length+warn.length)*fs.f*lh+1.4*u;
-  const hh=fs.h*1.9,bodyH=pad+fs.t*1.02+rowsH+footH+pad*.6;
-  const y0=H-m-bodyH-hh;
-  if(I.org||(logoImg&&logoImg.complete&&logoImg.naturalWidth)){
-    const bh=6.4*u,lh2=bh-1.6*u,hasL=logoImg&&logoImg.complete&&logoImg.naturalWidth;
-    const lw2=hasL?Math.min(lh2*logoImg.naturalWidth/logoImg.naturalHeight,22*u):0;
+  const foot=I.foot?wrap(x,I.foot,iw):[],warn=I.warn?wrap(x,I.warn,iw):[];
+  const footH=foot.length+warn.length?(foot.length+warn.length)*fs.f*lh+1.4*u:0;
+  const dl=[I.date,I.wd].filter(Boolean);
+  x.font='800 '+fs.t+'px '+FF;const tW0=I.time?x.measureText(I.time).width:0;x.font='600 '+fs.d+'px '+FF;const dW0=Math.max(0,...dl.map(t=>x.measureText(t).width));
+  const stack=I.time&&dl.length&&tW0+4*u+dW0>iw;
+  const topH=I.time?fs.t*1.02+(stack?fs.d*1.5:0):dl.length?fs.d*1.5:0;
+  const hh=I.title?fs.h*1.9:0;
+  const bodyH=pad+topH+(topH&&rows.length?fs.t*.22+1.2*u:0)+rowsH+footH+pad*.6;
+  const hasL=I.logo&&logoImg&&logoImg.complete&&logoImg.naturalWidth,pill=I.org||hasL,bh=6.4*u,pillH=pill?bh+u:0;
+  const X=F.pos==='br'||F.pos==='tr'?W-m-pw:m;
+  const y0=F.pos==='tl'||F.pos==='tr'?m+pillH:H-m-bodyH-hh;
+  if(pill){
+    const lh2=bh-1.6*u,lw2=hasL?Math.min(lh2*logoImg.naturalWidth/logoImg.naturalHeight,22*u):0;
     x.font='800 '+(2.9*u)+'px '+FF;
     let org=I.org;while(org&&x.measureText(org).width>pw-lw2-4*u&&org.length>3)org=org.slice(0,-2);
     if(org!==I.org)org=org.trimEnd()+'…';
-    const ow=org?x.measureText(org).width:0,bw=1.6*u+lw2+(hasL&&org?1.6*u:0)+ow+(org?1.6*u:0)+(hasL&&!org?0:0);
-    const by=y0-bh-1*u;
-    x.fillStyle='rgba(255,255,255,.94)';x.beginPath();x.roundRect?x.roundRect(m,by,Math.max(bw+(org?0:1.6*u),bh),bh,1.4*u):x.rect(m,by,bw,bh);x.fill();
-    if(hasL)x.drawImage(logoImg,m+1.6*u,by+.8*u,lw2,lh2);
-    if(org){x.fillStyle='#14181c';x.fillText(org,m+1.6*u+lw2+(hasL?1.6*u:0),by+bh*.66)}
+    const ow=org?x.measureText(org).width:0,bw=Math.max(1.6*u+lw2+(hasL&&org?1.6*u:0)+ow+1.6*u,bh);
+    const by=y0-bh-u;
+    x.fillStyle='rgba(255,255,255,.94)';x.beginPath();x.roundRect?x.roundRect(X,by,bw,bh,1.4*u):x.rect(X,by,bw,bh);x.fill();
+    if(hasL)x.drawImage(logoImg,X+1.6*u,by+.8*u,lw2,lh2);
+    if(org){x.fillStyle='#14181c';x.fillText(org,X+1.6*u+lw2+(hasL?1.6*u:0),by+bh*.66)}
   }
-  // header
-  x.fillStyle=I.color;
-  x.font='800 '+fs.h+'px '+FF;const tw=x.measureText(I.title).width+2*pad;
-  x.beginPath();x.roundRect?x.roundRect(m,y0,tw,hh,[1.4*u,1.4*u,0,0]):x.rect(m,y0,tw,hh);x.fill();
-  x.fillStyle='#fff';x.fillText(I.title,m+pad,y0+hh*.68);
-  // body
-  x.fillStyle='rgba(8,12,16,.62)';x.beginPath();x.roundRect?x.roundRect(m,y0+hh,pw,bodyH,[0,1.4*u,1.4*u,1.4*u]):x.rect(m,y0+hh,pw,bodyH);x.fill();
-  let y=y0+hh+pad+fs.t*.8;
-  x.fillStyle='#fff';x.font='800 '+fs.t+'px '+FF;x.fillText(I.time,m+pad,y);
-  const tW=x.measureText(I.time).width;
-  x.fillStyle=I.color;x.fillRect(m+pad+tW+2*u,y-fs.t*.72,.5*u,fs.t*.74);
-  x.fillStyle='#fff';x.font='600 '+fs.d+'px '+FF;x.fillText(I.date,m+pad+tW+4*u,y-fs.t*.36);
-  x.font='400 '+fs.d+'px '+FF;x.fillStyle='rgba(255,255,255,.85)';x.fillText(I.wd,m+pad+tW+4*u,y);
-  y+=fs.t*.22+1.2*u;
-  for(const [l,ls2] of rows){for(let i=0;i<ls2.length;i++){y+=fs.r*lh;if(!i){x.font='600 '+fs.r+'px '+FF;x.fillStyle='rgba(255,255,255,.66)';x.fillText(l,m+pad,y)}x.font='400 '+fs.r+'px '+FF;x.fillStyle='#fff';x.fillText(ls2[i],m+pad+lw,y)}}
-  y+=1.4*u;x.fillStyle='rgba(255,255,255,.18)';x.fillRect(m+pad,y-fs.f*.2,iw,Math.max(1,.15*u));
-  x.font='400 '+fs.f+'px '+FF;
-  for(const s of warn){y+=fs.f*lh;x.fillStyle='#ffb3b3';x.fillText(s,m+pad,y)}
-  for(const s of foot){y+=fs.f*lh;x.fillStyle='rgba(255,255,255,.7)';x.fillText(s,m+pad,y)}
+  if(hh){
+    x.fillStyle=I.color;x.font='800 '+fs.h+'px '+FF;const tw=x.measureText(I.title).width+2*pad;
+    x.beginPath();x.roundRect?x.roundRect(X,y0,tw,hh,[1.4*u,1.4*u,0,0]):x.rect(X,y0,tw,hh);x.fill();
+    x.fillStyle='#fff';x.fillText(I.title,X+pad,y0+hh*.68);
+  }
+  const yb=y0+hh;
+  if(al>0){x.fillStyle='rgba(8,12,16,'+al+')';x.beginPath();x.roundRect?x.roundRect(X,yb,pw,bodyH,hh?[0,1.4*u,1.4*u,1.4*u]:1.4*u):x.rect(X,yb,pw,bodyH);x.fill()}
+  if(al<.5){x.shadowColor='rgba(0,0,0,.85)';x.shadowBlur=.8*u;x.shadowOffsetY=.15*u}
+  let y=yb+pad;
+  if(I.time){
+    y+=fs.t*.8;x.fillStyle='#fff';x.font='800 '+fs.t+'px '+FF;x.fillText(I.time,X+pad,y);
+    const tW=x.measureText(I.time).width;
+    if(stack){y+=fs.t*.22+fs.d*1.2;x.fillStyle='#fff';x.font='600 '+fs.d+'px '+FF;x.fillText(dl.join('  ·  '),X+pad,y);y-=fs.t*.22}
+    else if(dl.length){x.fillStyle=I.color;x.fillRect(X+pad+tW+2*u,y-fs.t*.72,.5*u,fs.t*.74);
+      x.fillStyle='#fff';x.font='600 '+fs.d+'px '+FF;x.fillText(dl[0],X+pad+tW+4*u,dl[1]?y-fs.t*.36:y-fs.t*.18);
+      if(dl[1]){x.font='400 '+fs.d+'px '+FF;x.fillStyle='rgba(255,255,255,.85)';x.fillText(dl[1],X+pad+tW+4*u,y)}}
+    y+=fs.t*.22;
+  }else if(dl.length){y+=fs.d*1.15;x.fillStyle='#fff';x.font='700 '+fs.d*1.1+'px '+FF;x.fillText(dl.join('  ·  '),X+pad,y);y+=fs.d*.35}
+  if(topH&&rows.length)y+=1.2*u;
+  for(const [l,ls2] of rows){for(let i=0;i<ls2.length;i++){y+=fs.r*lh;if(!i){x.font='600 '+fs.r+'px '+FF;x.fillStyle='rgba(255,255,255,.72)';x.fillText(l,X+pad,y)}x.font='400 '+fs.r+'px '+FF;x.fillStyle='#fff';x.fillText(ls2[i],X+pad+lw,y)}}
+  if(footH){y+=1.4*u;if(al>0){x.fillStyle='rgba(255,255,255,.18)';x.fillRect(X+pad,y-fs.f*.2,iw,Math.max(1,.15*u))}
+    x.font='400 '+fs.f+'px '+FF;
+    for(const s of warn){y+=fs.f*lh;x.fillStyle='#ffb3b3';x.fillText(s,X+pad,y)}
+    for(const s of foot){y+=fs.f*lh;x.fillStyle='rgba(255,255,255,.78)';x.fillText(s,X+pad,y)}}
   x.restore();
 }
 
@@ -433,10 +455,15 @@ function renderTpls(){
 $('#tpls').onclick=e=>{const b=e.target.closest('.tpl');if(!b)return;S.tpl=b.dataset.k;save();renderTpls();renderTitle();renderChips()};
 $('#tplFields').oninput=e=>{const k=e.target.dataset.fk;if(k){S.f[k]=e.target.value;save();preview()}};
 $('#tplFields').onchange=$('#tplFields').oninput;
+S.fmt=Object.assign({size:'m',pos:'bl',bg:'m',date:'dmy',time:'24',coord:'dec'},S.fmt);
+$('#shows').innerHTML=SHOW.map(([k,l])=>`<label class="tg">${esc(l)}<input type="checkbox" data-sk="${k}"${sh(k)?' checked':''}></label>`).join('');
+$('#shows').onchange=e=>{const k=e.target.dataset.sk;if(!k)return;const v=e.target.checked;if(k==='addr')S.addr=v;else if(k==='coord')S.coord=v;else if(k==='code')S.code=v;else S.show[k]=v;save();preview()};
+$('#fmts').innerHTML=FMT.map(([k,l,o])=>`<label class="f">${esc(l)}<select data-fk2="${k}">${o.map(([v,t])=>`<option value="${v}"${S.fmt[k]===v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('');
+$('#fmts').onchange=e=>{const k=e.target.dataset.fk2;if(k){S.fmt[k]=e.target.value;save();preview()}};
 function renderTitle(){const t=$('#iTitle');t.placeholder=TPL[S.tpl].n;t.value=S.titles[S.tpl]||''}
 $('#iTitle').oninput=e=>{S.titles[S.tpl]=e.target.value;save();preview()};
 const bind=(sel,key,chk)=>{const el=$(sel);chk?el.checked=S[key]:el.value=S[key];el.addEventListener(chk?'change':'input',()=>{S[key]=chk?el.checked:el.value;save();renderChips()})};
-bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#iOrg','org');bind('#iSite','site');bind('#iFix','fixAddr');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
+bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#iOrg','org');bind('#iSite','site');bind('#iFix','fixAddr');bind('#tAuto','auto',1);
 function openInfo(focus){
   $('#projList').innerHTML=ls.get('mocanh.p',[]).map(p=>`<option value="${esc(p)}">`).join('');
   renderProjChips();renderTpls();renderTitle();renderLogo();open('#shInfo');if(focus)setTimeout(()=>$(focus).focus(),50);
