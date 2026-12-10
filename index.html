@@ -102,6 +102,8 @@ label.f textarea{min-height:72px;resize:vertical}
 .quick{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 176px);min-height:48px;padding:10px 20px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:800;font-size:16px;box-shadow:0 8px 24px #000a}
 .shows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.shows .tg{font-size:14px}
 .fmts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.gear{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;border:1px solid var(--acc);background:#ff5a1f22;font-size:14px;font-weight:600}.gear svg{width:20px;height:20px}
+@media (max-width:430px){.brand .bn{display:none}.top .pill{padding:4px 8px;font-size:12px}.gear{padding:6px 10px}}
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 120px);transform:translateX(-50%);z-index:30;max-width:min(92vw,460px);padding:12px 16px;border-radius:14px;background:#000e;border:1px solid var(--line);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}.shutter{transition:none}}
@@ -112,7 +114,8 @@ label.f textarea{min-height:72px;resize:vertical}
 <div class="inapp" id="inapp" hidden>Bạn đang mở trong trình duyệt của Zalo/Facebook nên <b>không lưu được ảnh</b>. Bấm <b>⋮</b> hoặc <b>…</b> ở góc trên, chọn <b>Mở bằng trình duyệt</b> (Chrome).</div>
 <div class="app">
   <header class="top">
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff5a1f"/><path d="M16 6a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z" fill="#fff"/></svg>Ảnh Dấu</div>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff5a1f"/><path d="M16 6a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z" fill="#fff"/></svg><span class="bn">Ảnh Dấu</span></div>
+    <button class="gear" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Cài đặt</span></button>
     <span class="pill" id="pGps"><i></i><span>Đang tìm GPS</span></span>
     <span class="pill" id="pTime"><i></i><span>Giờ máy</span></span>
     <div class="chips">
@@ -136,7 +139,7 @@ label.f textarea{min-height:72px;resize:vertical}
 <input type="file" id="fileIn" accept="image/*" capture="environment" hidden>
 
 <div class="sheet" id="shInfo" role="dialog" aria-modal="true" aria-labelledby="hInfo"><div class="box">
-  <div class="hd"><h2 id="hInfo">Thông tin đóng dấu</h2><button class="btn pri" data-close>Xong</button></div>
+  <div class="hd"><h2 id="hInfo">Cài đặt</h2><button class="btn pri" data-close>Xong</button></div>
   <div class="sec" style="margin-top:0">Logo và đơn vị</div>
   <div class="logo-row"><div class="logo-box" id="logoBox">Chưa có logo</div><div class="row" style="flex:1"><button class="btn" id="logoPick">Chọn logo</button><button class="btn danger" id="logoDel">Bỏ logo</button></div></div>
   <input type="file" id="logoIn" accept="image/*" hidden>
@@ -484,7 +487,7 @@ $('#logoIn').onchange=async e=>{
     S.logo=c.toDataURL('image/png');save();loadLogo();renderLogo();toast('Đã đặt logo')}catch{toast('Không đọc được ảnh logo')}
 };
 loadLogo();
-$('#cTpl').onclick=()=>openInfo();$('#cProj').onclick=()=>openInfo('#iProj');$('#cName').onclick=()=>openInfo('#iName');
+$('#gear').onclick=()=>openInfo();$('#cTpl').onclick=()=>openInfo();$('#cProj').onclick=()=>openInfo('#iProj');$('#cName').onclick=()=>openInfo('#iName');
 
 /* ---------- album ---------- */
 let urls=[],filter='__all',list=[],cur=null;
