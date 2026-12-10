@@ -96,6 +96,9 @@ label.f textarea{min-height:72px;resize:vertical}
 .row .btn{flex:1 1 120px}
 .inapp{position:fixed;z-index:40;left:8px;right:8px;top:calc(var(--sat) + 8px);padding:12px 14px;border-radius:14px;background:#ffb020;color:#1a1200;font-size:15px;line-height:1.4;box-shadow:0 6px 20px #0008}
 .logo-row{display:flex;gap:12px;align-items:center;margin-bottom:12px}.logo-box{width:88px;height:64px;flex:none;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;font-size:12px;color:var(--dim);text-align:center;background:#fff1 center/contain no-repeat}
+.grid button.sel{outline:3px solid var(--acc);outline-offset:-3px}.grid button.sel::after{content:"✓";position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800}
+.selbar{position:sticky;bottom:0;margin:16px -18px calc(-18px - var(--sab));padding:12px 18px calc(var(--sab) + 12px);background:var(--panel);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.selbar span{flex:1 1 100%;font-size:14px;color:var(--dim)}.selbar .btn{flex:1}
+.day button{min-height:32px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 120px);transform:translateX(-50%);z-index:30;max-width:min(92vw,460px);padding:12px 16px;border-radius:14px;background:#000e;border:1px solid var(--line);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}.shutter{transition:none}}
@@ -143,6 +146,7 @@ label.f textarea{min-height:72px;resize:vertical}
   <datalist id="projList"></datalist>
   <div class="pchips" id="projChips"></div>
   <label class="f">Công trình / Địa điểm<input id="iSite" placeholder="Ví dụ: Lô B2, KCN Mỹ Phước 3"></label>
+  <label class="f">Địa chỉ cố định (để trống thì lấy theo GPS)<input id="iFix" placeholder="Nhập nếu muốn in đúng địa chỉ công trình"></label>
   <div id="tplFields"></div>
   <label class="f">Ghi chú<textarea id="iNote" placeholder="In lên ảnh, có thể để trống"></textarea></label>
   <div class="sec">Hiển thị trên ảnh</div>
@@ -156,9 +160,10 @@ label.f textarea{min-height:72px;resize:vertical}
 </div></div>
 
 <div class="sheet full" id="shAlbum" role="dialog" aria-modal="true" aria-labelledby="hAlbum"><div class="box">
-  <div class="hd"><h2 id="hAlbum">Album</h2><button class="btn" id="csv">Xuất CSV</button><button class="btn" data-close>Đóng</button></div>
+  <div class="hd"><h2 id="hAlbum">Album</h2><button class="btn" id="selMode">Chọn</button><button class="btn" id="csv">CSV</button><button class="btn" data-close>Đóng</button></div>
   <div class="pchips" id="pchips"></div>
   <div id="days"></div>
+  <div class="selbar" id="selbar" hidden><span id="selN">Đã chọn 0 ảnh</span><button class="btn" id="selSave">Lưu về máy</button><button class="btn danger" id="selDel">Xoá</button></div>
 </div></div>
 
 <div class="sheet full" id="shView" role="dialog" aria-modal="true" aria-labelledby="hView"><div class="box view">
@@ -183,7 +188,7 @@ const TPL={
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const p2=n=>String(n).padStart(2,'0');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,org:'',site:'',logo:'',titles:{},auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
+const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,org:'',site:'',fixAddr:'',logo:'',titles:{},auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
 const save=()=>ls.set('mocanh.s',S);
 let secret=ls.get('mocanh.k',null);if(!secret){secret=Math.random().toString(36).slice(2)+Date.now().toString(36);ls.set('mocanh.k',secret)}
 
@@ -230,15 +235,27 @@ function renderGps(){
   el.className='pill '+(bad?'bad':G.acc<=50?'ok':'warn');
   el.lastChild.textContent=bad?'Vị trí đáng ngờ':'GPS ±'+Math.round(G.acc)+' m';
 }
-async function geocode(g){
-  if(geoBusy)return;geoBusy=true;
-  try{
-    const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=vi&lat='+g.lat+'&lon='+g.lon);
-    const j=await r.json();
-    if(j.display_name){addr=j.display_name.split(', ').filter(s=>!/^Việt Nam$|^Vietnam$|^\d{5,6}$/.test(s)).join(', ');addrAt={lat:g.lat,lon:g.lon}}
-  }catch{}
-  setTimeout(()=>geoBusy=false,4000);
+const AC=ls.get('mocanh.ac',{});
+function cachedAddr(g){for(const k in AC){const [a,b]=k.split(',').map(Number);if(dist({lat:a,lon:b},g)<60)return AC[k]}return ''}
+let addrFull=false;
+function setAddr(a,g,full){
+  if(!a)return;addr=a;addrAt={lat:g.lat,lon:g.lon};
+  if(full){addrFull=true;AC[g.lat.toFixed(4)+','+g.lon.toFixed(4)]=a;const ks=Object.keys(AC);if(ks.length>300)delete AC[ks[0]];ls.set('mocanh.ac',AC)}
+  preview();
 }
+async function geocode(g){
+  const c=cachedAddr(g);if(c)setAddr(c,g,false);
+  if(c||geoBusy)return;geoBusy=true;addrFull=false;
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);
+  const bdc=fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=vi&latitude='+g.lat+'&longitude='+g.lon,{signal:ctl.signal}).then(r=>r.json()).then(j=>{
+    const parts=[];for(const v of [j.locality,j.city,j.principalSubdivision])if(v&&!parts.includes(v))parts.push(v);return parts.join(', ')});
+  const nom=fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=vi&lat='+g.lat+'&lon='+g.lon,{signal:ctl.signal}).then(r=>r.json()).then(j=>j.display_name?j.display_name.split(', ').filter(x=>!/^Việt Nam$|^Vietnam$|^\d{5,6}$/.test(x)).join(', '):'');
+  bdc.then(a=>{if(!addrFull)setAddr(a,g,false)}).catch(()=>{});
+  try{const a=await nom;if(a)setAddr(a,g,true)}catch{}
+  clearTimeout(tm);setTimeout(()=>geoBusy=false,2500);
+}
+// lấy vị trí gần đúng thật nhanh để tra địa chỉ sớm, toạ độ in lên ảnh vẫn chờ GPS chính xác
+try{navigator.geolocation?.getCurrentPosition(p=>{if(!addr)geocode({lat:p.coords.latitude,lon:p.coords.longitude})},()=>{},{enableHighAccuracy:false,maximumAge:600000,timeout:8000})}catch{}
 if('geolocation' in navigator){try{navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}catch(e){onPosErr(e)}}else onPosErr();
 
 /* ---------- nội dung dấu ---------- */
@@ -252,7 +269,7 @@ function info(t,g,code){
   if(S.proj.trim())rows.push(['Dự án',S.proj.trim()]);
   if(S.site.trim())rows.push(['Công trình',S.site.trim()]);
   if(S.name.trim())rows.push(['Người chụp',S.name.trim()]);
-  if(S.addr)rows.push(['Địa chỉ',g?(addr||'Đang xác định địa chỉ'):'Chưa xác định']);
+  if(S.addr)rows.push(['Địa chỉ',S.fixAddr.trim()||(addr?addr:g?'Đang xác định địa chỉ':'Chưa xác định')]);
   if(S.coord&&g)rows.push(['Toạ độ',g.lat.toFixed(6)+', '+g.lon.toFixed(6)+' ±'+Math.round(g.acc)+'\u00a0m']);
   if(S.note.trim())rows.push(['Ghi chú',S.note.trim()]);
   const foot=['Ảnh Dấu',T.base!=null?'Giờ mạng':'Giờ thiết bị'];
@@ -356,6 +373,7 @@ const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 
 /* ---------- chụp ---------- */
 async function finish(c){
+  if(S.addr&&G&&!addr&&!S.fixAddr.trim()){toast('Đang lấy địa chỉ…');for(let i=0;i<15&&!addr;i++)await new Promise(r=>setTimeout(r,200))}
   const t=now(),g=G?{...G,flags:[...G.flags]}:null;
   if(g&&Math.abs(Date.now()-g.t)>2*60e3&&!g.flags.includes('GPS cũ'))g.flags.push('GPS cũ hơn 2 phút');
   const iso=new Date(t).toISOString();
@@ -414,7 +432,7 @@ $('#tplFields').onchange=$('#tplFields').oninput;
 function renderTitle(){const t=$('#iTitle');t.placeholder=TPL[S.tpl].n;t.value=S.titles[S.tpl]||''}
 $('#iTitle').oninput=e=>{S.titles[S.tpl]=e.target.value;save();preview()};
 const bind=(sel,key,chk)=>{const el=$(sel);chk?el.checked=S[key]:el.value=S[key];el.addEventListener(chk?'change':'input',()=>{S[key]=chk?el.checked:el.value;save();renderChips()})};
-bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#iOrg','org');bind('#iSite','site');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
+bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#iOrg','org');bind('#iSite','site');bind('#iFix','fixAddr');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
 function openInfo(focus){
   $('#projList').innerHTML=ls.get('mocanh.p',[]).map(p=>`<option value="${esc(p)}">`).join('');
   renderProjChips();renderTpls();renderTitle();renderLogo();open('#shInfo');if(focus)setTimeout(()=>$(focus).focus(),50);
@@ -457,11 +475,24 @@ async function renderAlbum(){
   const sel=list.filter(p=>filter==='__all'||p.proj===filter);
   if(!sel.length){$('#days').innerHTML='<div class="empty">Chưa có ảnh nào. Bấm nút cam để chụp tấm đầu tiên.</div>';return}
   const g={};for(const p of sel)(g[dkey(p.t)]??=[]).push(p);
-  $('#days').innerHTML=Object.values(g).map(ps=>`<div class="day">${esc(dlabel(ps[0].t))}<span>${ps.length} ảnh</span></div><div class="grid">${ps.map(p=>{const u=URL.createObjectURL(p.thumb);urls.push(u);return `<button data-id="${esc(p.id)}" style="background-image:url(${u})" aria-label="Ảnh lúc ${hm(p.t)}"><span>${hm(p.t)} · ${esc(TPL[p.tpl]?.n||'')}</span></button>`}).join('')}</div>`).join('');
+  $('#days').innerHTML=Object.values(g).map(ps=>`<div class="day">${esc(dlabel(ps[0].t))}${selOn?`<button data-day="${dkey(ps[0].t)}">Chọn cả ngày</button>`:`<span>${ps.length} ảnh</span>`}</div><div class="grid">${ps.map(p=>{const u=URL.createObjectURL(p.thumb);urls.push(u);return `<button data-id="${esc(p.id)}" class="${picked.has(p.id)?'sel':''}" style="background-image:url(${u})" aria-label="Ảnh lúc ${hm(p.t)}"><span>${hm(p.t)} · ${esc(TPL[p.tpl]?.n||'')}</span></button>`}).join('')}</div>`).join('');
 }
-$('#bAlbum').onclick=()=>{renderAlbum();open('#shAlbum')};
+$('#bAlbum').onclick=()=>{selOn=false;picked.clear();selUI();renderAlbum();open('#shAlbum')};
 $('#pchips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.p;renderAlbum()}};
-$('#days').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)openView(b.dataset.id)};
+let selOn=false;const picked=new Set();
+function selUI(){$('#selbar').hidden=!selOn;$('#selMode').textContent=selOn?'Xong':'Chọn';$('#selN').textContent='Đã chọn '+picked.size+' ảnh';const d=$('#selDel');d.classList.remove('arm');d.textContent='Xoá'}
+$('#selMode').onclick=()=>{selOn=!selOn;picked.clear();selUI();renderAlbum()};
+$('#days').onclick=e=>{
+  const dy=e.target.closest('button[data-day]');
+  if(dy){const ids=list.filter(p=>dkey(p.t)===dy.dataset.day&&(filter==='__all'||p.proj===filter)).map(p=>p.id);const all=ids.every(i=>picked.has(i));ids.forEach(i=>all?picked.delete(i):picked.add(i));selUI();renderAlbum();return}
+  const b=e.target.closest('button[data-id]');if(!b)return;
+  if(selOn){const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('sel');selUI();return}
+  openView(b.dataset.id)};
+$('#selSave').onclick=async()=>{if(!picked.size)return toast('Chưa chọn ảnh nào');const ps=list.filter(p=>picked.has(p.id));for(const p of ps){dl(p.blob,fname(p));await new Promise(r=>setTimeout(r,350))}toast('Đã tải '+ps.length+' ảnh về thư mục Download')};
+$('#selDel').onclick=async e=>{
+  const b=e.currentTarget;if(!picked.size)return toast('Chưa chọn ảnh nào');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Bấm lần nữa để xoá '+picked.size+' ảnh';setTimeout(()=>{b.classList.remove('arm');b.textContent='Xoá'},4000);return}
+  const n=picked.size;for(const id of picked)await del(id);picked.clear();selUI();renderAlbum();toast('Đã xoá '+n+' ảnh khỏi app')};
 function openView(id){
   cur=list.find(p=>p.id===id);if(!cur)return;
   const img=$('#vImg');if(img._u)URL.revokeObjectURL(img._u);img._u=URL.createObjectURL(cur.blob);img.src=img._u;
