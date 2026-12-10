@@ -441,7 +441,18 @@ $('#flip').onclick=()=>{S.facing=S.facing==='user'?'environment':'user';save();s
 $('#retryCam').onclick=startCam;
 
 /* ---------- sheet thông tin ---------- */
-const open=id=>{$(id).classList.add('on')},close=el=>el.classList.remove('on');
+let skipPop=0,exitArm=0,guarded=false;
+const open=id=>{const el=$(id);if(el.classList.contains('on'))return;el.classList.add('on');history.pushState({sh:id},'')};
+const close=el=>{if(!el.classList.contains('on'))return;el.classList.remove('on');if(history.state&&history.state.sh){skipPop++;history.back()}};
+function guard(){if(!guarded){guarded=true;history.pushState({root:1},'')}}
+addEventListener('pointerdown',guard,{once:true});
+addEventListener('popstate',()=>{
+  if(skipPop){skipPop--;return}
+  const on=[...document.querySelectorAll('.sheet.on')];
+  if(on.length){on[on.length-1].classList.remove('on');if(!history.state)history.pushState({root:1},'');return}
+  if(Date.now()-exitArm<2500){history.back();return}
+  exitArm=Date.now();toast('Bấm quay lại lần nữa để thoát app');history.pushState({root:1},'');
+});
 document.querySelectorAll('.sheet').forEach(s=>{s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))close(s)})});
 addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.sheet.on').forEach(close)});
 function renderChips(){
