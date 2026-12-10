@@ -138,6 +138,9 @@ label.f textarea{min-height:72px;resize:vertical}
   <label class="tg">Địa chỉ<input type="checkbox" id="tAddr"></label>
   <label class="tg">Toạ độ GPS<input type="checkbox" id="tCoord"></label>
   <label class="tg">Mã xác thực<input type="checkbox" id="tCode"></label>
+  <div class="sec">Lưu ảnh</div>
+  <label class="tg">Tự lưu về máy sau mỗi lần chụp<input type="checkbox" id="tAuto"></label>
+  <p class="note">Trên Android, ảnh tự lưu vào thư mục Download (Tải xuống), mở Thư viện hoặc My Files là thấy. Ảnh cũng luôn có trong Album của app.</p>
   <p class="note">Giờ lấy từ máy chủ mạng khi có kết nối, nên chỉnh giờ trên điện thoại không làm sai giờ in trên ảnh. Ảnh chỉ chụp trực tiếp, không chọn từ thư viện.</p>
 </div></div>
 
@@ -168,7 +171,7 @@ const TPL={
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const p2=n=>String(n).padStart(2,'0');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,facing:'environment'},ls.get('mocanh.s',{}));
+const S=Object.assign({tpl:'congtrinh',name:'',proj:'',note:'',f:{},addr:true,coord:true,code:true,auto:!/iPhone|iPad|iPod/.test(navigator.userAgent),facing:'environment'},ls.get('mocanh.s',{}));
 const save=()=>ls.set('mocanh.s',S);
 let secret=ls.get('mocanh.k',null);if(!secret){secret=Math.random().toString(36).slice(2)+Date.now().toString(36);ls.set('mocanh.k',secret)}
 
@@ -342,7 +345,9 @@ async function finish(c){
   await put(rec);
   const pl=ls.get('mocanh.p',[]);if(!pl.includes(rec.proj)){pl.unshift(rec.proj);ls.set('mocanh.p',pl.slice(0,30))}
   $('#flash').classList.remove('go');void $('#flash').offsetWidth;$('#flash').classList.add('go');
-  refreshThumb();toast('Đã lưu vào album "'+rec.proj+'"');
+  refreshThumb();
+  if(S.auto){try{dl(blob,fname(rec));toast('Đã lưu ảnh vào máy (thư mục Download) và album "'+rec.proj+'"')}catch{toast('Đã lưu vào album "'+rec.proj+'"')}}
+  else toast('Đã lưu vào album "'+rec.proj+'". Mở album để lưu về máy.');
 }
 $('#shoot').onclick=async()=>{
   if(!live){$('#fileIn').click();return}
@@ -382,7 +387,7 @@ $('#tpls').onclick=e=>{const b=e.target.closest('.tpl');if(!b)return;S.tpl=b.dat
 $('#tplFields').oninput=e=>{const k=e.target.dataset.fk;if(k){S.f[k]=e.target.value;save();preview()}};
 $('#tplFields').onchange=$('#tplFields').oninput;
 const bind=(sel,key,chk)=>{const el=$(sel);chk?el.checked=S[key]:el.value=S[key];el.addEventListener(chk?'change':'input',()=>{S[key]=chk?el.checked:el.value;save();renderChips()})};
-bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);
+bind('#iName','name');bind('#iProj','proj');bind('#iNote','note');bind('#tAddr','addr',1);bind('#tCoord','coord',1);bind('#tCode','code',1);bind('#tAuto','auto',1);
 function openInfo(focus){
   $('#projList').innerHTML=ls.get('mocanh.p',[]).map(p=>`<option value="${esc(p)}">`).join('');
   renderTpls();open('#shInfo');if(focus)setTimeout(()=>$(focus).focus(),50);
