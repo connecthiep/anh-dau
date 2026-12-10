@@ -164,6 +164,7 @@ label.f textarea{min-height:72px;resize:vertical}
   <label class="tg">Tự lưu về máy sau mỗi lần chụp<input type="checkbox" id="tAuto"></label>
   <p class="note">Android: ảnh tự lưu vào thư mục Download (Tải xuống). iPhone: sau mỗi lần chụp có nút trắng "Lưu vào Ảnh của iPhone", bấm rồi chọn "Lưu hình ảnh". Ảnh luôn có trong Album của app.</p>
   <p class="note">Giờ lấy từ máy chủ mạng khi có kết nối, nên chỉnh giờ trên điện thoại không làm sai giờ in trên ảnh. Ảnh chỉ chụp trực tiếp, không chọn từ thư viện.</p>
+  <p class="note">Phiên bản 13 (10/12/2026)</p>
 </div></div>
 
 <div class="sheet full" id="shAlbum" role="dialog" aria-modal="true" aria-labelledby="hAlbum"><div class="box">
@@ -580,7 +581,7 @@ $('#quick').onclick=async()=>{const q=$('#quick');q.hidden=true;if(!qrec)return;
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncTime();if(!live)startCam()}});
 setInterval(syncTime,5*60e3);
-if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!document.querySelector('.sheet.on'))location.reload()})}
 document.fonts?.load('800 20px "Be Vietnam Pro"').then(preview).catch(()=>{});
 if(/Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)){$('#inapp').hidden=false}
 if(IOS){$('#vSave').textContent='Lưu vào Ảnh';$('#selSave').textContent='Lưu vào Ảnh'}
