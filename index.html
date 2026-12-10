@@ -154,7 +154,8 @@ label.f textarea{min-height:72px;resize:vertical}
   <div class="hd"><h2 id="hView">Ảnh</h2><button class="btn" data-close>Đóng</button></div>
   <img id="vImg" alt="Ảnh đã chụp có đóng dấu">
   <dl class="meta" id="vMeta"></dl>
-  <div class="row"><button class="btn pri" id="vSave">Lưu về máy</button><button class="btn" id="vShare">Chia sẻ</button><button class="btn danger" id="vDel">Xoá</button></div>
+  <div class="row"><button class="btn pri" id="vSave">Lưu về máy</button><button class="btn" id="vShare">Chia sẻ / Lưu vào Thư viện</button><button class="btn danger" id="vDel">Xoá</button></div>
+  <p class="note" style="margin-top:12px">Nếu bấm Lưu mà không thấy ảnh: nhấn giữ vào tấm ảnh phía trên rồi chọn "Tải hình ảnh xuống", hoặc bấm Chia sẻ rồi chọn Thư viện / Drive / Zalo. Ảnh đã tải nằm trong Chrome, mục ⋮ > Tệp đã tải xuống.</p>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -435,7 +436,7 @@ function dl(blob,name){const a=document.createElement('a');a.href=URL.createObje
 $('#vSave').onclick=async()=>{
   if(!cur)return;
   if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare?.({files:[fileOf(cur)]})){try{await navigator.share({files:[fileOf(cur)]});return}catch(e){if(e.name==='AbortError')return}}
-  try{dl(cur.blob,fname(cur));toast('Đã tải ảnh về máy')}catch{toast('Trình duyệt này chặn tải file')}
+  try{dl(cur.blob,fname(cur));toast('Đã tải ảnh, xem trong thư mục Download hoặc Chrome > Tệp đã tải xuống')}catch{toast('Trình duyệt này chặn tải file')}
 };
 $('#vShare').onclick=async()=>{try{await navigator.share({files:[fileOf(cur)],title:fname(cur)})}catch{}};
 $('#vDel').onclick=async e=>{
